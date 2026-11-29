@@ -4,10 +4,10 @@ import { signToken, checkPassword, hashPassword, authRequired, requireTeacher } 
 
 const router = Router();
 
-router.post('/login', (req, res) => {
+router.post('/login', async (req, res) => {
   const { email, password } = req.body || {};
   if (!email || !password) return res.status(400).json({ error: 'البريد وكلمة المرور مطلوبان' });
-  const user = db.prepare('SELECT * FROM users WHERE email = ?').get(String(email).trim().toLowerCase());
+  const user = await db.prepare('SELECT * FROM users WHERE email = ?').get(String(email).trim().toLowerCase());
   if (!user || !user.active || !checkPassword(password, user.password_hash)) {
     return res.status(401).json({ error: 'بيانات الدخول غير صحيحة' });
   }
@@ -18,31 +18,31 @@ router.post('/login', (req, res) => {
   });
 });
 
-router.get('/me', authRequired, (req, res) => {
+router.get('/me', authRequired, async (req, res) => {
   const className = req.user.class_id
-    ? db.prepare('SELECT name FROM classes WHERE id=?').get(req.user.class_id)?.name
+    ? (await db.prepare('SELECT name FROM classes WHERE id=?').get(req.user.class_id))?.name
     : null;
   res.json({ ...req.user, class_name: className });
 });
 
-router.post('/change-password', authRequired, (req, res) => {
+router.post('/change-password', authRequired, async (req, res) => {
   const { current, next } = req.body || {};
-  const user = db.prepare('SELECT * FROM users WHERE id=?').get(req.user.id);
+  const user = await db.prepare('SELECT * FROM users WHERE id=?').get(req.user.id);
   if (!checkPassword(current || '', user.password_hash)) {
     return res.status(400).json({ error: 'كلمة المرور الحالية غير صحيحة' });
   }
   if (!next || next.length < 6) return res.status(400).json({ error: 'كلمة المرور الجديدة يجب أن تكون 6 أحرف على الأقل' });
-  db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(hashPassword(next), user.id);
+  await db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(hashPassword(next), user.id);
   res.json({ ok: true });
 });
 
 // Teacher resets a student password
-router.post('/reset-password/:userId', authRequired, requireTeacher, (req, res) => {
+router.post('/reset-password/:userId', authRequired, requireTeacher, async (req, res) => {
   const { password } = req.body || {};
   if (!password || password.length < 6) return res.status(400).json({ error: 'كلمة المرور يجب أن تكون 6 أحرف على الأقل' });
-  const target = db.prepare('SELECT role FROM users WHERE id=?').get(req.params.userId);
+  const target = await db.prepare('SELECT role FROM users WHERE id=?').get(req.params.userId);
   if (!target) return res.status(404).json({ error: 'المستخدمة غير موجودة' });
-  db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(hashPassword(password), req.params.userId);
+  await db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(hashPassword(password), req.params.userId);
   res.json({ ok: true });
 });
 

@@ -26,7 +26,7 @@ if (!KEY) {
   process.exit(1);
 }
 
-const repo = process.argv[2];
+const repo = (process.argv[2] || '').replace(/\.git$/, '');
 if (!repo) {
   console.error('Usage: node scripts/deploy-render.mjs https://github.com/USER/REPO');
   process.exit(1);
@@ -48,8 +48,8 @@ async function rapi(method, p, body) {
 
 // 1) Find owner/workspace
 const owners = await rapi('GET', '/owners?limit=20');
-const owner = owners[0];
-console.log('👤 Workspace:', owner.name);
+const owner = owners[0]?.owner || owners[0];
+console.log('👤 Workspace:', owner.name, owner.id);
 
 // 2) Check if service already exists
 const existing = await rapi('GET', `/services?name=science-championship-api&limit=5`).catch(() => []);
@@ -61,7 +61,7 @@ if (!service) {
   const created = await rapi('POST', '/services', {
     type: 'web_service',
     name: 'science-championship-api',
-    ownerId: owner.owner?.id || owner.id,
+    ownerId: owner.id,
     repo,
     branch: 'main',
     autoDeploy: 'yes',

@@ -1,14 +1,14 @@
 import db from '../db.js';
 
-export function certificatePrintHtml(certId) {
-  const c = db.prepare(`
+export async function certificatePrintHtml(certId) {
+  const c = await db.prepare(`
     SELECT c.*, u.display_name FROM certificates c JOIN users u ON u.id=c.user_id WHERE c.id=?`).get(certId);
   if (!c) return null;
-  const platform = db.prepare("SELECT value FROM settings WHERE key='platform'").get();
+  const platform = await db.prepare("SELECT value FROM settings WHERE key='platform'").get();
   let p = {};
   try { p = JSON.parse(platform?.value || '{}'); } catch {}
-  const year = db.prepare('SELECT year FROM academic_years WHERE is_current=1').get()?.year || '1448هـ';
-  const teacher = db.prepare("SELECT display_name FROM users WHERE role='teacher' LIMIT 1").get()?.display_name || 'موضي أحمد علي الزقلي';
+  const year = (await db.prepare('SELECT year FROM academic_years WHERE is_current=1').get())?.year || '1448هـ';
+  const teacher = (await db.prepare("SELECT display_name FROM users WHERE role='teacher' LIMIT 1").get())?.display_name || 'موضي أحمد علي الزقلي';
   return `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>شهادة</title>
   <style>body{font-family:'Segoe UI',Tahoma,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#f6f8fc}
   .cert{width:800px;border:6px double #D6A343;border-radius:16px;padding:60px;text-align:center;background:#fff;color:#172B3A}

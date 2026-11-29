@@ -16,13 +16,13 @@ export function signToken(user) {
   return jwt.sign({ id: user.id, role: user.role, name: user.display_name }, SECRET, { expiresIn: '7d' });
 }
 
-export function authRequired(req, res, next) {
-  const header = req.headers.authorization || '';
-  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
-  if (!token) return res.status(401).json({ error: 'غير مصرح' });
+export async function authRequired(req, res, next) {
   try {
+    const header = req.headers.authorization || '';
+    const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+    if (!token) return res.status(401).json({ error: 'غير مصرح' });
     const payload = jwt.verify(token, SECRET);
-    const user = db.prepare('SELECT id, email, display_name, role, class_id, active FROM users WHERE id = ?').get(payload.id);
+    const user = await db.prepare('SELECT id, email, display_name, role, class_id, active FROM users WHERE id = ?').get(payload.id);
     if (!user || !user.active) return res.status(401).json({ error: 'الحساب غير نشط' });
     req.user = user;
     next();
@@ -41,8 +41,8 @@ export function requireStudent(req, res, next) {
   next();
 }
 
-export function getSettings() {
-  const rows = db.prepare('SELECT key, value FROM settings').all();
+export async function getSettings() {
+  const rows = await db.prepare('SELECT key, value FROM settings').all();
   const out = {};
   for (const r of rows) {
     try { out[r.key] = JSON.parse(r.value); } catch { out[r.key] = r.value; }
@@ -50,8 +50,8 @@ export function getSettings() {
   return out;
 }
 
-export function setSetting(key, value) {
-  db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+export async function setSetting(key, value) {
+  await db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
     .run(key, JSON.stringify(value));
 }
 

@@ -1,49 +1,65 @@
-import { DatabaseSync } from 'node:sqlite';
+import { createClient } from '@libsql/client';
 import { fileURLToPath } from 'url';
 import path from 'path';
 import fs from 'fs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dataDir = process.env.DATABASE_PATH || path.join(__dirname, '..', 'data');
-fs.mkdirSync(dataDir, { recursive: true });
 
-const raw = new DatabaseSync(path.join(dataDir, 'science.db'));
-raw.exec('PRAGMA journal_mode = WAL');
-raw.exec('PRAGMA foreign_keys = ON');
+// Remote mode (Turso / libsql) when env vars are present — used on Vercel.
+// Local mode uses node:sqlite built into Node 22+.
+const libsqlUrl = process.env.LIBSQL_URL || process.env.TURSO_DATABASE_URL;
+const libsqlToken = process.env.LIBSQL_AUTH_TOKEN || process.env.TURSO_AUTH_TOKEN;
+const isRemote = Boolean(libsqlUrl && libsqlToken);
+
+let client = null;
+let raw = null;
+
+if (isRemote) {
+  client = createClient({ url: libsqlUrl, authToken: libsqlToken });
+} else {
+  fs.mkdirSync(dataDir, { recursive: true });
+  const { DatabaseSync } = await import('node:sqlite');
+  raw = new DatabaseSync(path.join(dataDir, 'science.db'));
+  raw.exec('PRAGMA journal_mode = WAL');
+  raw.exec('PRAGMA foreign_keys = ON');
+}
 
 function normalizeRun(r) {
+  const changes = r.changes ?? r.rowsAffected ?? 0;
+  const lastInsertRowid = r.lastInsertRowid ?? null;
   return {
-    changes: Number(r.changes),
-    lastInsertRowid: r.lastInsertRowid == null ? null : Number(r.lastInsertRowid),
+    changes: Number(changes),
+    lastInsertRowid: lastInsertRowid == null ? null : Number(lastInsertRowid),
   };
 }
 
-const db = {
-  prepare(sql) {
-    const stmt = raw.prepare(sql);
-    return {
-      run: (...args) => normalizeRun(stmt.run(...args)),
-      get: (...args) => stmt.get(...args),
-      all: (...args) => stmt.all(...args),
-    };
-  },
-  exec(sql) { return raw.exec(sql); },
-  transaction(fn) {
-    return (...args) => {
-      raw.exec('BEGIN IMMEDIATE');
-      try {
-        const result = fn(...args);
-        raw.exec('COMMIT');
-        return result;
-      } catch (e) {
-        raw.exec('ROLLBACK');
-        throw e;
-      }
-    };
-  },
-};
+function remoteStmt(sql) {
+  return {
+    run: async (...args) => normalizeRun(await client.execute({ sql, args })),
+    get: async (...args) => (await client.execute({ sql, args })).rows[0] ?? null,
+    all: async (...args) => (await client.execute({ sql, args })).rows,
+  };
+}
 
-raw.exec(`
+function remoteTxStmt(tx, sql) {
+  return {
+    run: async (...args) => normalizeRun(await tx.execute({ sql, args })),
+    get: async (...args) => (await tx.execute({ sql, args })).rows[0] ?? null,
+    all: async (...args) => (await tx.execute({ sql, args })).rows,
+  };
+}
+
+function localStmt(sql) {
+  const stmt = raw.prepare(sql);
+  return {
+    run: async (...args) => normalizeRun(stmt.run(...args)),
+    get: async (...args) => stmt.get(...args),
+    all: async (...args) => stmt.all(...args),
+  };
+}
+
+const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   email TEXT UNIQUE NOT NULL,
@@ -305,6 +321,65 @@ CREATE INDEX IF NOT EXISTS idx_questions_station ON questions(station_id, review
 CREATE INDEX IF NOT EXISTS idx_attempts_user ON assessment_attempts(user_id);
 CREATE INDEX IF NOT EXISTS idx_points_user ON points_transactions(user_id);
 CREATE INDEX IF NOT EXISTS idx_answers_attempt ON student_answers(attempt_id);
-`);
+`;
+
+async function applySchema() {
+  if (isRemote) {
+    // libsql execute() runs a single statement — split and run each
+    const stmts = SCHEMA.split(/;\s*\n/).map(s => s.trim()).filter(Boolean);
+    for (const s of stmts) {
+      await client.execute(s.endsWith(';') ? s : s + ';');
+    }
+    try { await client.execute('PRAGMA foreign_keys = ON'); } catch {}
+  } else {
+    raw.exec(SCHEMA);
+  }
+}
+
+function prepare(sql) {
+  return isRemote ? remoteStmt(sql) : localStmt(sql);
+}
+
+async function exec(sql) {
+  if (isRemote) {
+    await client.execute(sql);
+  } else {
+    raw.exec(sql);
+  }
+}
+
+// transaction(fn) → returns an async function; fn receives a tx-bound db-like object
+async function transaction(fn) {
+  return async (...args) => {
+    if (isRemote) {
+      const tx = await client.transaction('write');
+      const txDb = {
+        prepare: (sql) => remoteTxStmt(tx, sql),
+        exec: async (sql) => { await tx.execute(sql); },
+      };
+      try {
+        const result = await fn(txDb, ...args);
+        await tx.commit();
+        return result;
+      } catch (e) {
+        try { await tx.rollback(); } catch {}
+        throw e;
+      }
+    }
+    raw.exec('BEGIN IMMEDIATE');
+    try {
+      const result = await fn(db, ...args);
+      raw.exec('COMMIT');
+      return result;
+    } catch (e) {
+      raw.exec('ROLLBACK');
+      throw e;
+    }
+  };
+}
+
+const db = { prepare, exec, transaction, isRemote };
+
+await applySchema();
 
 export default db;
