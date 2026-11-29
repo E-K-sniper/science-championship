@@ -34,8 +34,8 @@ export default function Login() {
         </div>
         <form onSubmit={submit} className="space-y-4">
           <div>
-            <label className="block text-sm font-bold mb-1">البريد الإلكتروني</label>
-            <input className="input" type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="name@school.edu" />
+            <label className="block text-sm font-bold mb-1">اسم المستخدم أو البريد</label>
+            <input className="input" type="text" required value={email} onChange={e => setEmail(e.target.value)} placeholder="admin أو name@school.edu" />
           </div>
           <div>
             <label className="block text-sm font-bold mb-1">كلمة المرور</label>
@@ -45,10 +45,11 @@ export default function Login() {
           <button className="btn-primary w-full text-lg" disabled={loading}>{loading ? 'جاري الدخول...' : 'دخول'}</button>
         </form>
         <div className="mt-4 text-center text-sm text-slate-500">
-          حساب تجريبي — طالبة: <code className="bg-slate-100 px-2 rounded">sara@student.edu / 123456</code><br />
-          معلمة: <code className="bg-slate-100 px-2 rounded">teacher@science.edu / teacher123</code>
+          حسابات تجريبية — طالبة: <code className="bg-slate-100 px-2 rounded">sara@student.edu / 123456</code><br />
+          معلمة: <code className="bg-slate-100 px-2 rounded">admin / admin</code>
         </div>
-        <div className="mt-3 text-center"><Link to="/" className="text-turquoise font-bold text-sm hover:underline">← العودة للرئيسية</Link></div>
+        <div className="mt-3 text-center"><Link to="/register" className="text-turquoise font-bold text-sm hover:underline">طالبة جديدة؟ إنشاء حساب ←</Link></div>
+        <div className="mt-2 text-center"><Link to="/" className="text-turquoise font-bold text-sm hover:underline">← العودة للرئيسية</Link></div>
       </div>
     </div>
   );

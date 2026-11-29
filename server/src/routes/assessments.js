@@ -131,6 +131,13 @@ async function autoSubmit(attemptId) {
   await updateMasteryFromAttempt(attemptId);
   await syncCompetitionScore({ ...(await db.prepare('SELECT * FROM assessment_attempts WHERE id=?').get(attemptId)), assessment_id: assessment.id });
   await checkBadges(attempt.user_id);
+
+  // Notify teacher with the result
+  const stu = await db.prepare('SELECT display_name FROM users WHERE id=?').get(attempt.user_id);
+  await db.prepare("INSERT INTO announcements (title_ar, body_ar, audience, created_by) VALUES (?,?,?,?)")
+    .run(`نتيجة جديدة: ${stu?.display_name || 'طالبة'}`,
+      `أنهت ${stu?.display_name || 'طالبة'} اختبار "${assessment.title_ar}" بنتيجة ${pct}%.`, 'teachers', null);
+
   return getResult(attemptId);
 }
 

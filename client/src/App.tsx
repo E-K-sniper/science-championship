@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './lib/auth';
 import Layout from './components/Layout';
 import Home from './pages/Home';
 import Login from './pages/Login';
+import Register from './pages/Register';
 import StudentDashboard from './pages/StudentDashboard';
 import StationDetail from './pages/StationDetail';
 import AssessmentTake from './pages/AssessmentTake';
@@ -40,6 +41,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
           <Route element={<Layout />}>
             <Route path="/dashboard" element={<Protected role="student"><StudentDashboard /></Protected>} />
             <Route path="/stations/:id" element={<Protected role="student"><StationDetail /></Protected>} />

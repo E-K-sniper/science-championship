@@ -18,6 +18,33 @@ router.post('/login', async (req, res) => {
   });
 });
 
+// Student self-registration: name required, everything else optional
+router.post('/register', async (req, res) => {
+  const { display_name, email, password, class_name } = req.body || {};
+  const name = String(display_name || '').trim();
+  if (!name) return res.status(400).json({ error: 'الاسم مطلوب' });
+
+  let em = String(email || '').trim().toLowerCase();
+  if (em && !em.includes('@')) em = '';
+  if (!em) em = `guest_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}@students.local`;
+  if (await db.prepare('SELECT id FROM users WHERE email=?').get(em)) {
+    return res.status(400).json({ error: 'البريد مستخدم مسبقًا، جرّبي اسمًا آخر' });
+  }
+
+  const pw = password && String(password).length >= 6 ? String(password) : '123456';
+
+  let classId = null;
+  if (class_name) {
+    classId = (await db.prepare('SELECT id FROM classes WHERE name=?').get(String(class_name).trim()))?.id || null;
+  }
+  if (!classId) classId = (await db.prepare('SELECT id FROM classes ORDER BY id LIMIT 1').get())?.id || null;
+
+  const info = await db.prepare("INSERT INTO users (email, password_hash, display_name, role, class_id) VALUES (?, ?, ?, 'student', ?)")
+    .run(em, hashPassword(pw), name, classId);
+  const user = { id: info.lastInsertRowid, email: em, display_name: name, role: 'student', class_id: classId };
+  res.json({ token: signToken(user), user, login: { email: em, password: pw } });
+});
+
 router.get('/me', authRequired, async (req, res) => {
   const className = req.user.class_id
     ? (await db.prepare('SELECT name FROM classes WHERE id=?').get(req.user.class_id))?.name

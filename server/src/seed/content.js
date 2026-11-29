@@ -340,7 +340,7 @@ export const DEFAULT_SETTINGS = {
   mastery_thresholds: { foundation: 60, developing: 80, mastered: 90 },
 };
 
-export const DEMO_TEACHER = { email: 'teacher@science.edu', password: 'teacher123', name: 'موضي أحمد علي الزقلي' };
+export const DEMO_TEACHER = { email: 'admin', password: 'admin', name: 'موضي أحمد علي الزقلي' };
 export const DEMO_CLASS = { name: 'الصف السادس - أ', grade: 'السادس' };
 export const DEMO_STUDENTS = [
   { name: 'سارة أحمد', email: 'sara@student.edu', password: '123456' },
