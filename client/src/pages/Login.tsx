@@ -44,10 +44,6 @@ export default function Login() {
           {err && <div className="bg-red-50 text-red-700 rounded-xl p-3 text-sm font-bold">{err}</div>}
           <button className="btn-primary w-full text-lg" disabled={loading}>{loading ? 'جاري الدخول...' : 'دخول'}</button>
         </form>
-        <div className="mt-4 text-center text-sm text-slate-500">
-          حسابات تجريبية — طالبة: <code className="bg-slate-100 px-2 rounded">sara@student.edu / 123456</code><br />
-          معلمة: <code className="bg-slate-100 px-2 rounded">admin / admin</code>
-        </div>
         <div className="mt-3 text-center"><Link to="/register" className="text-turquoise font-bold text-sm hover:underline">طالبة جديدة؟ إنشاء حساب ←</Link></div>
         <div className="mt-2 text-center"><Link to="/" className="text-turquoise font-bold text-sm hover:underline">← العودة للرئيسية</Link></div>
       </div>
