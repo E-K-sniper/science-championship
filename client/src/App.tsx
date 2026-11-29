@@ -1,5 +1,7 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './lib/auth';
+import { api } from './lib/api';
 import Layout from './components/Layout';
 import Home from './pages/Home';
 import Login from './pages/Login';
@@ -34,10 +36,41 @@ function Protected({ children, role }: { children: React.ReactNode; role?: 'stud
   return <>{children}</>;
 }
 
+function ClosedPage() {
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-navy to-slate-900 flex items-center justify-center p-6">
+      <div className="card max-w-md text-center">
+        <div className="text-6xl mb-4">🔒</div>
+        <h1 className="text-2xl font-extrabold text-navy">المنصة مغلقة مؤقتًا</h1>
+        <p className="text-slate-500 mt-2 leading-relaxed">
+          قررت المعلمة إغلاق المنصة عن الطالبات في الوقت الحالي.<br />عُودي لاحقًا — جميع بياناتك ونتائجك محفوظة.
+        </p>
+        <Link to="/login" className="btn-primary mt-6 inline-block">دخول المعلمة</Link>
+      </div>
+    </div>
+  );
+}
+
+function Gate({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  const loc = useLocation();
+  const [open, setOpen] = useState<boolean | null>(null);
+  useEffect(() => {
+    api('/public/info').then((i: any) => setOpen(i.platform_open !== false)).catch(() => setOpen(true));
+  }, []);
+  if (open === false) {
+    const p = loc.pathname;
+    const allowed = p === '/login' || p === '/register' || p.startsWith('/teacher') || user?.role === 'teacher';
+    if (!allowed) return <ClosedPage />;
+  }
+  return <>{children}</>;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <Gate>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
@@ -66,6 +99,7 @@ export default function App() {
             <Route path="/teacher/settings" element={<Protected role="teacher"><TeacherSettings /></Protected>} />
           </Route>
         </Routes>
+        </Gate>
       </AuthProvider>
     </BrowserRouter>
   );

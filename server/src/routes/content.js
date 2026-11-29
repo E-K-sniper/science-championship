@@ -221,9 +221,12 @@ export const publicRouter = Router();
 publicRouter.get('/info', async (req, res) => {
   const platform = await db.prepare("SELECT value FROM settings WHERE key='platform'").get();
   const year = await db.prepare('SELECT year FROM academic_years WHERE is_current=1').get();
-  let p = {};
+  const openRow = await db.prepare("SELECT value FROM settings WHERE key='platform_open'").get();
+  let p = {}, open = true;
   try { p = JSON.parse(platform?.value || '{}'); } catch {}
+  try { open = JSON.parse(openRow?.value ?? 'true') !== false; } catch { open = openRow?.value !== 'false'; }
   res.json({
+    platform_open: open,
     platform_name_ar: 'دوري محطات نواتج التعلّم – العلوم',
     platform_name_en: 'Science Learning Outcomes Championship',
     tagline: 'كل محطة اكتشاف، وكل تحدٍّ إتقان، وكل إنجاز يقود إلى التميّز',

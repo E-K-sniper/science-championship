@@ -31,6 +31,18 @@ export async function authRequired(req, res, next) {
   }
 }
 
+export function teacherTokenOk(req) {
+  try {
+    const header = req.headers.authorization || '';
+    const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+    if (!token) return false;
+    const payload = jwt.verify(token, SECRET);
+    return payload.role === 'teacher';
+  } catch {
+    return false;
+  }
+}
+
 export function requireTeacher(req, res, next) {
   if (req.user?.role !== 'teacher') return res.status(403).json({ error: 'صلاحيات المعلمة فقط' });
   next();

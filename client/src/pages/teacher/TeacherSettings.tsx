@@ -6,6 +6,7 @@ export default function TeacherSettings() {
   const { user } = useAuth();
   const [settings, setSettings] = useState<any>({});
   const [platform, setPlatform] = useState({ school_name: '', school_name_en: '', teacher_name: '', principal_name: '' });
+  const [platformOpen, setPlatformOpen] = useState(true);
   const [points, setPoints] = useState<Record<string, number>>({});
   const [year, setYear] = useState('');
   const [years, setYears] = useState<any[]>([]);
@@ -16,6 +17,7 @@ export default function TeacherSettings() {
     api('/admin/settings').then(s => {
       setSettings(s);
       setPlatform({ ...platform, ...(s.platform || {}) });
+      setPlatformOpen(s.platform_open !== false);
       setPoints(s.points || {});
     }).catch(() => {});
     api('/admin/academic-years').then(setYears).catch(() => {});
@@ -32,6 +34,13 @@ export default function TeacherSettings() {
   const savePoints = async () => {
     await api('/admin/settings', { method: 'PUT', body: JSON.stringify({ points }) });
     flash('تم حفظ إعدادات النقاط ✅');
+  };
+
+  const togglePlatform = async () => {
+    const v = !platformOpen;
+    await api('/admin/settings', { method: 'PUT', body: JSON.stringify({ platform_open: v }) });
+    setPlatformOpen(v);
+    flash(v ? '✅ المنصة مفتوحة للطالبات الآن' : '⛔ تم إغلاق المنصة عن الطالبات');
   };
 
   const addYear = async () => {
@@ -59,6 +68,20 @@ export default function TeacherSettings() {
       <div className="card">
         <h1 className="text-2xl font-extrabold text-navy">⚙️ إعدادات المنصة</h1>
         {msg && <p className="text-emerald-600 text-sm font-bold mt-2">{msg}</p>}
+      </div>
+
+      <div className="card">
+        <h2 className="font-extrabold text-navy mb-1">إتاحة المنصة للطالبات</h2>
+        <p className="text-xs text-slate-400 mb-4">عند الإغلاق لن تتمكن الطالبات من الدخول أو استخدام أي صفحة — جميع بياناتهن ونتائجهن محفوظة. أنتِ (المعلمة) تبقين قادرة على الدخول والإدارة في كل الأحوال.</p>
+        <div className="flex items-center justify-between bg-slate-50 rounded-xl px-4 py-3">
+          <div>
+            <span className="font-bold">الحالة الحالية: </span>
+            <span className={`font-extrabold ${platformOpen ? 'text-emerald-600' : 'text-red-600'}`}>{platformOpen ? '🟢 مفتوحة' : '🔴 مغلقة'}</span>
+          </div>
+          <button onClick={togglePlatform} className={platformOpen ? 'btn-navy' : 'btn-primary'}>
+            {platformOpen ? '⛔ إغلاق المنصة' : '✅ فتح المنصة'}
+          </button>
+        </div>
       </div>
 
       <div className="card">

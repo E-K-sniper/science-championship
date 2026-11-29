@@ -13,6 +13,7 @@ import adminRoutes from './routes/admin.js';
 import competitionRoutes from './routes/competitions.js';
 import db from './db.js';
 import { seedIfEmpty } from './seed.js';
+import { teacherTokenOk } from './auth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -21,6 +22,29 @@ const isServerless = Boolean(process.env.VERCEL);
 
 app.use(cors());
 app.use(express.json({ limit: '5mb' }));
+
+// Platform open/close switch (teacher-controlled via settings.platform_open)
+let openCache = { v: true, t: 0 };
+async function platformOpen() {
+  if (Date.now() - openCache.t < 10000) return openCache.v;
+  try {
+    const r = await db.prepare("SELECT value FROM settings WHERE key='platform_open'").get();
+    let v = true;
+    if (r) { try { v = JSON.parse(r.value) !== false; } catch { v = r.value !== 'false'; } }
+    openCache = { v, t: Date.now() };
+  } catch { openCache = { v: true, t: Date.now() }; }
+  return openCache.v;
+}
+
+app.use('/api', async (req, res, next) => {
+  const p = req.path;
+  if (p === '/health' || p === '/public/info' || p.startsWith('/auth')) return next();
+  if (!(await platformOpen())) {
+    if (teacherTokenOk(req)) return next();
+    return res.status(503).json({ error: 'closed', message: 'المنصة مغلقة مؤقتًا' });
+  }
+  next();
+});
 
 app.get('/api/health', (req, res) => res.json({ ok: true, time: new Date().toISOString() }));
 app.use('/api/public', publicRouter);
